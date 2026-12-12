@@ -1,0 +1,1 @@
+document.addEventListener('DOMContentLoaded',function(){var nav=document.getElementById('dn-navigation');var btn=nav&&nav.querySelector('.dn-nav-toggle');if(btn){btn.addEventListener('click',function(){var open=nav.classList.toggle('is-open');btn.setAttribute('aria-expanded',open?'true':'false');});}});
