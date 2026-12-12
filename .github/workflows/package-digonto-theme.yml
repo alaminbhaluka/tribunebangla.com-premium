@@ -1,4 +1,4 @@
-name: Package Digonto News WordPress Theme
+name: Package Digonto News WordPress Theme and Portal Plugin
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,7 @@ on:
       - digonto-news-wordpress
     paths:
       - 'wordpress-theme/digonto-news/**'
+      - 'wordpress-plugin/digonto-news-portal/**'
       - '.github/workflows/package-digonto-theme.yml'
 jobs:
   package:
@@ -17,13 +18,22 @@ jobs:
         with:
           php-version: '8.2'
       - name: Validate PHP files
-        run: find wordpress-theme/digonto-news -name '*.php' -print0 | xargs -0 -n1 php -l
+        run: find wordpress-theme/digonto-news wordpress-plugin/digonto-news-portal -name '*.php' -print0 | xargs -0 -n1 php -l
       - name: Build installable theme ZIP
         run: |
           cd wordpress-theme
           zip -r ../digonto-news-wordpress-theme.zip digonto-news
+      - name: Build installable portal plugin ZIP
+        run: |
+          cd wordpress-plugin
+          zip -r ../digonto-news-portal-plugin.zip digonto-news-portal
       - uses: actions/upload-artifact@v4
         with:
           name: digonto-news-wordpress-theme
           path: digonto-news-wordpress-theme.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digonto-news-portal-plugin
+          path: digonto-news-portal-plugin.zip
           if-no-files-found: error
