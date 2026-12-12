@@ -16,10 +16,23 @@ function dn_portal_activate() {
   add_role('dn_reader','দিগন্ত পাঠক',array('read'=>true));
   add_role('dn_reporter','অনুমোদিত প্রতিনিধি',array('read'=>true,'upload_files'=>true));
   dn_portal_register_types();
+  dn_portal_create_pages();
   flush_rewrite_rules();
 }
 register_activation_hook(__FILE__,'dn_portal_activate');
 function dn_portal_deactivate(){ flush_rewrite_rules(); }
+function dn_portal_create_pages() {
+  $pages=array(
+    'register'=>array('title'=>'সদস্য নিবন্ধন','content'=>'[digonto_register]'),
+    'login'=>array('title'=>'সদস্য লগইন','content'=>'[digonto_login]'),
+    'account'=>array('title'=>'আমার অ্যাকাউন্ট','content'=>'[digonto_account]'),
+    'news-submit'=>array('title'=>'সংবাদ জমা দিন','content'=>'[digonto_submit_news]'),
+    'desk-chat'=>array('title'=>'নিউজ ডেস্ক চ্যাট','content'=>'[digonto_desk_chat]')
+  );
+  foreach($pages as $slug=>$page) {
+    if(!get_page_by_path($slug)) wp_insert_post(array('post_type'=>'page','post_status'=>'publish','post_title'=>$page['title'],'post_name'=>$slug,'post_content'=>$page['content']));
+  }
+}
 register_deactivation_hook(__FILE__,'dn_portal_deactivate');
 
 function dn_portal_register_types() {
@@ -78,6 +91,14 @@ function dn_portal_handle_front_actions() {
   if (!wp_verify_nonce($nonce,'dn_portal_'.$action)) return;
   $redirect=wp_get_referer() ?: home_url('/');
   $fail=function($msg) use($redirect){ wp_safe_redirect(add_query_arg('dn_notice',rawurlencode($msg),$redirect)); exit; };
+
+  if($action==='login') {
+    if(is_user_logged_in()) $fail('আপনি ইতোমধ্যে লগইন করেছেন।');
+    $creds=array('user_login'=>sanitize_text_field(wp_unslash($_POST['login']??'')),'user_password'=>(string)($_POST['password']??''),'remember'=>!empty($_POST['remember']));
+    $signed=wp_signon($creds,is_ssl());
+    if(is_wp_error($signed)) $fail('লগইন তথ্য সঠিক নয়। আবার চেষ্টা করুন।');
+    wp_safe_redirect(home_url('/account/')); exit;
+  }
 
   if($action==='register') {
     if(is_user_logged_in()) $fail('আপনি ইতোমধ্যে লগইন করেছেন।');
@@ -151,10 +172,19 @@ function dn_portal_register_shortcode() {
   ob_start(); echo dn_portal_styles(); echo '<div class="dn-portal"><div class="dn-panel"><h2>দিগন্ত নিউজ — সদস্য নিবন্ধন</h2><div class="dn-steps"><span class="dn-step active">১. পরিচিতি</span><span class="dn-step active">২. যোগাযোগ</span><span class="dn-step active">৩. নিরাপত্তা</span></div>';
   dn_portal_render_notice();
   echo '<form method="post"><input type="hidden" name="dn_portal_action" value="register">'; wp_nonce_field('dn_portal_register','dn_portal_nonce');
-  echo '<div class="dn-form-grid"><label class="dn-field">বাংলা পূর্ণ নাম<input required name="name_bn" autocomplete="name"></label><label class="dn-field">English Full Name<input required name="name_en" autocomplete="name"></label><label class="dn-field">মোবাইল নম্বর<input required name="phone" type="tel" autocomplete="tel"></label><label class="dn-field">ইমেইল<input required name="email" type="email" autocomplete="email"></label><label class="dn-field">পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)<input required name="password" type="password" minlength="8" autocomplete="new-password"></label></div><label class="dn-field"><span><input required type="checkbox" name="policy" value="1"> আমার দেওয়া তথ্য সঠিক এবং ওয়েবসাইটের নীতিমালা মেনে চলতে সম্মত।</span></label><button class="dn-btn" type="submit">নিবন্ধন সম্পন্ন করুন</button></form><p class="dn-muted">ফোন OTP বাধ্যতামূলক নয়। নিবন্ধনের পর স্বয়ংক্রিয়ভাবে অ্যাকাউন্টে প্রবেশ করবেন।</p><p>আগে সদস্য হয়েছেন? <a href="'.esc_url(wp_login_url()).'">লগইন করুন</a></p></div></div>';
+  echo '<div class="dn-form-grid"><label class="dn-field">বাংলা পূর্ণ নাম<input required name="name_bn" autocomplete="name"></label><label class="dn-field">English Full Name<input required name="name_en" autocomplete="name"></label><label class="dn-field">মোবাইল নম্বর<input required name="phone" type="tel" autocomplete="tel"></label><label class="dn-field">ইমেইল<input required name="email" type="email" autocomplete="email"></label><label class="dn-field">পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)<input required name="password" type="password" minlength="8" autocomplete="new-password"></label></div><label class="dn-field"><span><input required type="checkbox" name="policy" value="1"> আমার দেওয়া তথ্য সঠিক এবং ওয়েবসাইটের নীতিমালা মেনে চলতে সম্মত।</span></label><button class="dn-btn" type="submit">নিবন্ধন সম্পন্ন করুন</button></form><p class="dn-muted">ফোন OTP বাধ্যতামূলক নয়। নিবন্ধনের পর স্বয়ংক্রিয়ভাবে অ্যাকাউন্টে প্রবেশ করবেন।</p><p>আগে সদস্য হয়েছেন? <a href="'.esc_url(home_url('/login/')).'">লগইন করুন</a></p></div></div>';
   return ob_get_clean();
 }
 add_shortcode('digonto_register','dn_portal_register_shortcode');
+
+function dn_portal_login_shortcode() {
+  if(is_user_logged_in()) return dn_portal_account_shortcode();
+  ob_start(); echo dn_portal_styles(); echo '<div class="dn-portal"><div class="dn-panel"><h2>সদস্য লগইন</h2>'; dn_portal_render_notice();
+  echo '<form method="post"><input type="hidden" name="dn_portal_action" value="login">'; wp_nonce_field('dn_portal_login','dn_portal_nonce');
+  echo '<label class="dn-field">ইমেইল বা ইউজারনেম<input required name="login" autocomplete="username"></label><label class="dn-field">পাসওয়ার্ড<input required type="password" name="password" autocomplete="current-password"></label><label><input type="checkbox" name="remember" value="1"> আমাকে লগইন রাখুন</label><p><button class="dn-btn">লগইন</button></p></form><p>নতুন সদস্য? <a href="'.esc_url(home_url('/register/')).'">নিবন্ধন করুন</a></p></div></div>';
+  return ob_get_clean();
+}
+add_shortcode('digonto_login','dn_portal_login_shortcode');
 
 function dn_portal_account_shortcode() {
   if(!is_user_logged_in()) return '<div class="dn-portal"><div class="dn-panel"><p>আপনার অ্যাকাউন্ট দেখতে <a href="'.esc_url(wp_login_url()).'">লগইন করুন</a>।</p></div></div>';
@@ -191,7 +221,7 @@ add_shortcode('digonto_desk_chat','dn_portal_chat_shortcode');
 function dn_portal_members_page() {
   if(!current_user_can('manage_options')) return;
   $users=get_users(array('role__in'=>array('dn_reader','dn_reporter'),'number'=>200,'orderby'=>'registered','order'=>'DESC'));
-  echo '<div class="wrap"><h1>নিবন্ধিত সদস্য ব্যবস্থাপনা</h1><table class="widefat striped"><thead><tr><th>নাম</th><th>মোবাইল</th><th>ইমেইল</th><th>অ্যাকাউন্ট</th><th>নিবন্ধন</th></tr></thead><tbody>';
+  echo '<div class="wrap"><h1>নিবন্ধিত সদস্য ব্যবস্থাপনা</h1><p>পাঠক ও প্রতিনিধির অ্যাকাউন্ট তালিকা। WordPress-এর Users অংশ থেকে প্রয়োজন হলে সদস্যের অ্যাকাউন্ট সম্পাদনা করুন।</p><table class="widefat striped"><thead><tr><th>নাম</th><th>মোবাইল</th><th>ইমেইল</th><th>অ্যাকাউন্ট</th><th>নিবন্ধন</th></tr></thead><tbody>';
   foreach($users as $u) echo '<tr><td>'.esc_html(get_user_meta($u->ID,'dn_name_bn',true)?:$u->display_name).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_phone',true)).'</td><td>'.esc_html($u->user_email).'</td><td>'.(in_array('dn_reporter',(array)$u->roles,true)?'অনুমোদিত প্রতিনিধি':'পাঠক').'</td><td>'.esc_html(mysql2date('d-m-Y',$u->user_registered)).'</td></tr>';
   echo '</tbody></table></div>';
 }
@@ -270,6 +300,12 @@ function dn_portal_admin_chat_page() {
   }
   echo '</div>';
 }
+
+function dn_portal_admin_styles() {
+  $screen=get_current_screen();
+  if($screen && strpos($screen->id,'dn-statistics')!==false) echo '<style>.dn-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin:20px 0}.dn-stat{background:#fff;border:1px solid #dfe7ec;border-radius:10px;padding:18px}.dn-stat strong{display:block;font-size:28px;color:#0876a8;margin-bottom:5px}</style>';
+}
+add_action('admin_head','dn_portal_admin_styles');
 
 function dn_portal_count_views() {
   if(is_singular('post') && !is_preview() && !is_user_logged_in()) {
