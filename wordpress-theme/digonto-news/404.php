@@ -1,0 +1,1 @@
+<?php get_header(); ?><main class="dn-wrap"><section class="dn-section"><h1>দুঃখিত, পৃষ্ঠাটি পাওয়া যায়নি</h1><p>আপনি যে সংবাদ বা পৃষ্ঠাটি খুঁজছেন, সেটি সরানো হয়েছে অথবা ঠিকানা পরিবর্তিত হয়েছে।</p><?php get_search_form(); ?><a href="<?php echo esc_url(home_url('/')); ?>">হোমপেজে ফিরে যান</a></section></main><?php get_footer(); ?>
