@@ -1,0 +1,23 @@
+name: Package Digonto News WordPress Theme
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - digonto-news-wordpress
+    paths:
+      - 'wordpress-theme/digonto-news/**'
+      - '.github/workflows/package-digonto-theme.yml'
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build installable theme ZIP
+        run: |
+          cd wordpress-theme
+          zip -r ../digonto-news-wordpress-theme.zip digonto-news
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digonto-news-wordpress-theme
+          path: digonto-news-wordpress-theme.zip
+          if-no-files-found: error
