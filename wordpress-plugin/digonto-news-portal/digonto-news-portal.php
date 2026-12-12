@@ -190,7 +190,14 @@ function dn_portal_account_shortcode() {
   if(!is_user_logged_in()) return '<div class="dn-portal"><div class="dn-panel"><p>আপনার অ্যাকাউন্ট দেখতে <a href="'.esc_url(wp_login_url()).'">লগইন করুন</a>।</p></div></div>';
   $u=wp_get_current_user(); $uid=$u->ID; $status=get_user_meta($uid,'dn_rep_status',true);
   ob_start(); echo dn_portal_styles(); echo '<div class="dn-portal"><div class="dn-panel"><h2>আমার অ্যাকাউন্ট</h2><p><strong>'.esc_html(get_user_meta($uid,'dn_name_bn',true)?:$u->display_name).'</strong></p><p>'.esc_html($u->user_email).' · '.esc_html(get_user_meta($uid,'dn_phone',true)).'</p><p class="dn-muted">সদস্য আইডি: '.esc_html($uid).'</p>';
-  if(in_array('dn_reporter',(array)$u->roles,true)) echo '<p>'.dn_portal_notice('আপনার প্রতিনিধি অ্যাকাউন্ট অনুমোদিত।').'</p><p>প্রতিনিধি আইডি: <strong>'.esc_html(get_user_meta($uid,'dn_rep_id',true)).'</strong></p>';
+  if(in_array('dn_reporter',(array)$u->roles,true)) {
+    $rep_id=get_user_meta($uid,'dn_rep_id',true);
+    $rep_type=get_user_meta($uid,'dn_rep_type',true);
+    $rep_designation=get_user_meta($uid,'dn_rep_designation',true);
+    echo '<p>'.dn_portal_notice('আপনার প্রতিনিধি অ্যাকাউন্ট অনুমোদিত।').'</p>';
+    echo '<div class="dn-idcard"><div style="border:2px solid #0876a8;border-radius:14px;padding:18px;max-width:420px;background:linear-gradient(135deg,#fff,#edf7fb)"><h3 style="color:#0876a8">দিগন্ত নিউজ</h3><p><strong>'.esc_html(get_user_meta($uid,'dn_name_bn',true)?:$u->display_name).'</strong></p><p>'.esc_html($rep_designation?:$rep_type).'</p><p>প্রতিনিধি আইডি: <strong>'.esc_html($rep_id).'</strong></p><p>'.esc_html(get_user_meta($uid,'dn_rep_district',true)).' · '.esc_html(get_user_meta($uid,'dn_rep_area',true)).'</p></div><button type="button" class="dn-btn" onclick="window.print()">আইডি কার্ড প্রিন্ট / PDF</button></div>';
+    echo '<style>@media print{body *{visibility:hidden!important}.dn-idcard,.dn-idcard *{visibility:visible!important}.dn-idcard{position:absolute;left:0;top:0;width:100%}.dn-idcard button{display:none!important}}</style>';
+  }
   elseif($status==='pending') echo dn_portal_notice('প্রতিনিধি হওয়ার আবেদন পর্যালোচনায় রয়েছে।');
   elseif($status==='rejected') echo dn_portal_notice('আপনার আগের আবেদন অনুমোদিত হয়নি। নতুন করে আবেদন করতে পারেন।','error');
   else { echo '<h3>প্রতিনিধি হতে আবেদন</h3><form method="post"><input type="hidden" name="dn_portal_action" value="apply_rep">'; wp_nonce_field('dn_portal_apply_rep','dn_portal_nonce'); echo '<div class="dn-form-grid"><label class="dn-field">জেলা<input required name="district"></label><label class="dn-field">কর্মএলাকা/উপজেলা<input required name="area"></label></div><label class="dn-field">নিজের পরিচিতি<textarea name="bio"></textarea></label><button class="dn-btn">আবেদন জমা দিন</button></form>'; }
@@ -233,28 +240,47 @@ function dn_portal_representatives_page() {
     if($user) {
       if($_POST['dn_rep_decision']==='approve') {
         $user->set_role('dn_reporter'); update_user_meta($uid,'dn_rep_status','approved');
-        if(!get_user_meta($uid,'dn_rep_id',true)) update_user_meta($uid,'dn_rep_id','DN'.str_pad((string)$uid,5,'0',STR_PAD_LEFT));
+        $type=sanitize_text_field(wp_unslash($_POST['rep_type']??'উপজেলা প্রতিনিধি'));
+        $designation=sanitize_text_field(wp_unslash($_POST['rep_designation']??''));
+        $custom_id=sanitize_text_field(wp_unslash($_POST['rep_custom_id']??''));
+        update_user_meta($uid,'dn_rep_type',$type);
+        update_user_meta($uid,'dn_rep_designation',$designation);
+        if($custom_id) update_user_meta($uid,'dn_rep_id',$custom_id);
+        elseif(!get_user_meta($uid,'dn_rep_id',true)) update_user_meta($uid,'dn_rep_id','DN'.str_pad((string)$uid,5,'0',STR_PAD_LEFT));
       } elseif($_POST['dn_rep_decision']==='reject') update_user_meta($uid,'dn_rep_status','rejected');
     }
   }
   $users=get_users(array('meta_key'=>'dn_rep_status','meta_value'=>'pending','number'=>200));
   echo '<div class="wrap"><h1>প্রতিনিধি ব্যবস্থাপনা</h1><p>প্রতিনিধি আবেদনের যাচাই ও অনুমোদন এখান থেকে করুন।</p><table class="widefat striped"><thead><tr><th>নাম</th><th>ফোন/ইমেইল</th><th>জেলা/এলাকা</th><th>পরিচিতি</th><th>সিদ্ধান্ত</th></tr></thead><tbody>';
-  foreach($users as $u) { echo '<tr><td>'.esc_html(get_user_meta($u->ID,'dn_name_bn',true)?:$u->display_name).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_phone',true)).'<br>'.esc_html($u->user_email).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_district',true)).' / '.esc_html(get_user_meta($u->ID,'dn_rep_area',true)).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_bio',true)).'</td><td><form method="post">'; wp_nonce_field('dn_rep_decision_action'); echo '<input type="hidden" name="user_id" value="'.esc_attr($u->ID).'"><button class="button button-primary" name="dn_rep_decision" value="approve">অনুমোদন</button> <button class="button" name="dn_rep_decision" value="reject">প্রত্যাখ্যান</button></form></td></tr>'; }
+  foreach($users as $u) {
+    echo '<tr><td>'.esc_html(get_user_meta($u->ID,'dn_name_bn',true)?:$u->display_name).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_phone',true)).'<br>'.esc_html($u->user_email).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_district',true)).' / '.esc_html(get_user_meta($u->ID,'dn_rep_area',true)).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_bio',true)).'</td><td><form method="post">';
+    wp_nonce_field('dn_rep_decision_action');
+    echo '<input type="hidden" name="user_id" value="'.esc_attr($u->ID).'"><select name="rep_type"><option>উপজেলা প্রতিনিধি</option><option>জেলা প্রতিনিধি</option><option>স্টাফ রিপোর্টার</option><option>বিশেষ প্রতিনিধি</option></select><p><input name="rep_designation" placeholder="পদবি (ঐচ্ছিক)"></p><p><input name="rep_custom_id" placeholder="কাস্টম আইডি (ঐচ্ছিক)"></p><button class="button button-primary" name="dn_rep_decision" value="approve">অনুমোদন</button> <button class="button" name="dn_rep_decision" value="reject">প্রত্যাখ্যান</button></form></td></tr>';
+  }
   if(!$users) echo '<tr><td colspan="5">অপেক্ষমাণ কোনো আবেদন নেই।</td></tr>';
   echo '</tbody></table><h2>অনুমোদিত প্রতিনিধি</h2>';
   $approved=get_users(array('role'=>'dn_reporter','number'=>300));
-  echo '<table class="widefat striped"><thead><tr><th>প্রতিনিধি আইডি</th><th>নাম</th><th>জেলা</th><th>এলাকা</th><th>ইমেইল</th></tr></thead><tbody>';
-  foreach($approved as $u) echo '<tr><td>'.esc_html(get_user_meta($u->ID,'dn_rep_id',true)).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_name_bn',true)?:$u->display_name).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_district',true)).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_area',true)).'</td><td>'.esc_html($u->user_email).'</td></tr>';
+  echo '<table class="widefat striped"><thead><tr><th>প্রতিনিধি আইডি</th><th>নাম</th><th>ধরন/পদবি</th><th>জেলা</th><th>এলাকা</th><th>ইমেইল</th></tr></thead><tbody>';
+  foreach($approved as $u) echo '<tr><td>'.esc_html(get_user_meta($u->ID,'dn_rep_id',true)).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_name_bn',true)?:$u->display_name).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_type',true)).' '.esc_html(get_user_meta($u->ID,'dn_rep_designation',true)).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_district',true)).'</td><td>'.esc_html(get_user_meta($u->ID,'dn_rep_area',true)).'</td><td>'.esc_html($u->user_email).'</td></tr>';
   echo '</tbody></table></div>';
 }
 
 function dn_portal_submissions_page() {
   if(!current_user_can('manage_options')) return;
+  if(isset($_POST['dn_publish_submission'],$_POST['submission_id'])&&check_admin_referer('dn_publish_submission_action')) {
+    $sid=absint($_POST['submission_id']); $submission=get_post($sid);
+    if($submission && $submission->post_type==='dn_submission' && current_user_can('edit_post',$sid)) {
+      set_post_type($sid,'post');
+      wp_update_post(array('ID'=>$sid,'post_status'=>'publish'));
+    }
+  }
   $items=get_posts(array('post_type'=>'dn_submission','post_status'=>array('pending','publish','draft'),'numberposts'=>100,'orderby'=>'date','order'=>'DESC'));
   echo '<div class="wrap"><h1>প্রতিনিধিদের জমা দেওয়া সংবাদ</h1><table class="widefat striped"><thead><tr><th>শিরোনাম</th><th>প্রতিনিধি</th><th>তারিখ</th><th>অবস্থা</th><th>ব্যবস্থা</th></tr></thead><tbody>';
   foreach($items as $p) {
     $edit=get_edit_post_link($p->ID); $approve=admin_url('post.php?post='.$p->ID.'&action=edit');
-    echo '<tr><td>'.esc_html($p->post_title).'</td><td>'.esc_html(get_the_author_meta('display_name',$p->post_author)).'</td><td>'.esc_html(get_the_date('d-m-Y',$p)).'</td><td>'.esc_html(get_post_status_object($p->post_status)->label).'</td><td><a class="button" href="'.esc_url($edit?:$approve).'">পর্যালোচনা ও প্রকাশ</a></td></tr>';
+    echo '<tr><td>'.esc_html($p->post_title).'</td><td>'.esc_html(get_the_author_meta('display_name',$p->post_author)).'</td><td>'.esc_html(get_the_date('d-m-Y',$p)).'</td><td>'.esc_html(get_post_status_object($p->post_status)->label).'</td><td><a class="button" href="'.esc_url($edit?:$approve).'">সম্পাদনা</a> ';
+    if($p->post_status==='pending') { echo '<form method="post" style="display:inline">'; wp_nonce_field('dn_publish_submission_action'); echo '<input type="hidden" name="submission_id" value="'.esc_attr($p->ID).'"><button class="button button-primary" name="dn_publish_submission" value="1">প্রকাশ করুন</button></form>'; }
+    echo '</td></tr>';
   }
   if(!$items) echo '<tr><td colspan="5">কোনো সংবাদ জমা হয়নি।</td></tr>';
   echo '</tbody></table><p class="description">প্রকাশের আগে সংবাদ সম্পাদনা করে প্রয়োজনীয় ছবি ও ক্যাটাগরি যোগ করুন।</p></div>';
